@@ -30,10 +30,11 @@ export function createSim(DATA) {
     G.hits = 0; G.caps = 0; G.capsRiskyTotal = 0; G.capsRiskyGot = 0;
     G.px = 0; G.pvx = 0; G.inv = 0; G.shake = 0; G.kick = 0; G.stumble = 0; G.slip = 0; G.events = [];
     G.score = 0; G.combo = 0; G.comboT = 0; G.nearMisses = 0; G.hitstop = 0; G.dip = -1; G.speedK = 1; G.flash = 0; G.lastHitRecent = 0;
-    G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 44; // prima fila vicina: il traffico arriva entro ~2 s G.endTimer = 0; G.endKind = null; G.lostBy = null;
+    G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 76; // prima fila vicina: il traffico arriva entro ~2 s
+    G.endTimer = 0; G.endKind = null; G.lostBy = null;
     G.squeeze = 0; G.pushBack = 0; G.annoyed = 0; G.capNextD = 0; G.botX = null;
-    G.fart78 = false; G.fart90 = false;
-    generateUpTo(G.dist + 520);
+    G.fart78 = false; G.fart90 = false; G.riskyStreak = 0;
+    generateUpTo(G.dist + 380);
   }
 
   function pickWeighted(w) { let tot = 0; for (const k in w) tot += w[k]; let r = G.rng() * tot; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'two'; }
@@ -48,7 +49,7 @@ export function createSim(DATA) {
     const threatRate = lv.threatRate || 0.2;
     let nextCapD = G.capNextD ? G.capNextD : 155;
     while (G.nextRowD < Math.min(limit, G.length - 45)) {
-      const d = G.nextRowD;
+      const encD = G.nextRowD;
       // Percorso sempre passabile: si sposta di al massimo 1 corsia alla volta
       if (G.rng() < 0.55) {
         const dir = G.rng() < 0.5 ? -1 : 1;
@@ -70,9 +71,11 @@ export function createSim(DATA) {
         else type = trafficType(theme);
         const stat = type === 'works' || type === 'rock' || type === 'oil';
         const baseV = stat ? 0 : DATA.trafficSpeed * (0.95 + G.rng() * 0.10);
+        const vehEncD = encD + (kind === 'truck' && oi === 1 ? 4 : (G.rng() - 0.5) * 2.2);
+        const tEnc = Math.max(0, (vehEncD - G.dist) / DATA.speed);
         const o = {
           id: G.objs.length, type, lane: l, fromLane: l, toLane: l,
-          d: d + (kind === 'truck' && oi === 1 ? 7 : (G.rng() - 0.5) * 2.5),
+          d: vehEncD - baseV * tEnc, encD: vehEncD,
           v: baseV, baseV, w: DIMS[type].w, l: DIMS[type].l,
           color: (G.rng() * 1000) | 0, hit: false, passed: false, near: false,
           brake: 0, signal: 0, threat: null, threatDone: false, changeT: 0,
@@ -98,22 +101,21 @@ export function createSim(DATA) {
         G.objs.push(o); rowObjs.push(o);
       }
 
-      if (d >= nextCapD) {
-        const risky = G.rng() < lv.risky;
+      if (encD >= nextCapD) {
+        const risky = G.riskyStreak < 2 && G.rng() < lv.risky;
         const vehicles = rowObjs.filter(o => o.v > 0 && o.threat !== 'change');
         if (risky && vehicles.length) {
           const v = vehicles[(G.rng() * vehicles.length) | 0];
           const GAP = 16;
-          const tEnc = (v.d - G.dist) / Math.max(8, DATA.speed - v.v);
-          const capD = G.dist + DATA.speed * tEnc + v.l / 2 + GAP;
+          const capD = v.encD + v.l / 2 + GAP;
           G.objs.push({ id: G.objs.length, type: 'capsule', lane: v.lane, d: capD, v: 0, w: 1.25, l: 1.25, risky: true, guard: v, got: false });
-          G.capsRiskyTotal++;
+          G.capsRiskyTotal++; G.riskyStreak++;
         } else {
           const open = [0, 1, 2, 3].filter(l => !occ.includes(l));
           const l = open[(G.rng() * open.length) | 0];
-          G.objs.push({ id: G.objs.length, type: 'capsule', lane: l, d: d + lv.rowGap * 0.5, v: 0, w: 1.25, l: 1.25, risky: false, got: false });
+          G.objs.push({ id: G.objs.length, type: 'capsule', lane: l, d: encD + lv.rowGap * 0.5, v: 0, w: 1.25, l: 1.25, risky: false, got: false }); G.riskyStreak = 0;
         }
-        nextCapD = d + lv.capsuleEvery * (0.85 + G.rng() * 0.3);
+        nextCapD = encD + lv.capsuleEvery * (0.85 + G.rng() * 0.3);
       }
       const relFactor = 1 / (1 - DATA.trafficSpeed / DATA.speed);
       G.nextRowD += lv.rowGap * relFactor * (0.88 + G.rng() * 0.24);
@@ -139,7 +141,7 @@ export function createSim(DATA) {
     const lv = LEVELS[G.level];
     G.time += dt;
     G.dist += DATA.speed * G.speedK * dt;
-    generateUpTo(G.dist + 280);
+    generateUpTo(G.dist + 380);
     G.score += dt * 12;
 
     let steer = input.steer || 0;
@@ -171,7 +173,7 @@ export function createSim(DATA) {
         } else if (o.threat === 'brake') {
           if (relPre < 62 && relPre > 8) {
             o.brake = 1;
-            o.v = Math.max(o.baseV * 0.56, o.v - 14 * dt);
+            o.v = Math.max(o.baseV * 0.68, o.v - 12 * dt);
           } else if (relPre <= 8) {
             o.brake = Math.max(0, o.brake - dt * 1.5);
           }
@@ -220,13 +222,14 @@ export function createSim(DATA) {
         o.brake = (rel > 0 && rel < 16 && lat < 1.4) ? 1 : Math.max(0, o.brake - dt * 2);
       }
     }
+    const wasInv = G.inv > 0;
     if (G.inv > 0) G.inv -= dt;
-    if (G.inv <= 0 && G.hits > 0) {
+    if (wasInv && G.inv <= 0) {
       for (const o of G.objs) {
         if (o.type === 'capsule' || o.type === 'oil' || o.hit) continue;
         const rel = o.d - G.dist;
         const halfL = (o.l + CAR.l) / 2 * 0.87;
-        if (Math.abs(rel) < halfL + 0.4 && Math.abs(laneX(o.lane) - G.px) < (o.w + CAR.w) / 2 * 0.87) { G.inv = 0.12; break; }
+        if (Math.abs(rel) < halfL && Math.abs(laneX(o.lane) - G.px) < (o.w + CAR.w) / 2 * 0.87) { G.inv = 0.12; break; }
       }
     }
     if (G.shake > 0) G.shake -= dt;
