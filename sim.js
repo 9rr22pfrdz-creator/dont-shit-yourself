@@ -16,11 +16,11 @@ export function createSim(DATA) {
     state: 'menu', level: 0, seed: 1, rng: Math.random,
     dist: 0, length: 1000, time: 0, turd: 0.14, hits: 0, caps: 0, capsRiskyTotal: 0, capsRiskyGot: 0,
     px: 0, pvx: 0, objs: [], nextRowD: 0, pathLane: 1, inv: 0, shake: 0, kick: 0, stumble: 0, slip: 0, slipDir: 1,
-    events: [], score: 0, combo: 0, comboT: 0, nearMisses: 0, hitstop: 0, slowmo: 0, flash: 0, lastHitRecent: 0,
+    events: [], score: 0, combo: 0, comboT: 0, nearMisses: 0, hitstop: 0, dip: -1, speedK: 1, flash: 0, lastHitRecent: 0,
     endTimer: 0, endKind: null, lostBy: null, steer: 0, botX: null, sim: false, squeeze: 0, pushBack: 0, annoyed: 0,
     cut: null, brakeFlash: 0, fart78: false, fart90: false
   };
-  function emit(type, data) { G.events.push(Object.assign({ type }, data || {})); }
+  function emit(type, data) { G.events.push(Object.assign({}, data || {}, { type })); }
 
   function startLevel(idx, seed) {
     idx = clamp(idx | 0, 0, LEVELS.length - 1);
@@ -29,7 +29,7 @@ export function createSim(DATA) {
     G.dist = 0; G.time = 0; G.length = DATA.speed * lv.seconds; G.turd = DATA.startTurd;
     G.hits = 0; G.caps = 0; G.capsRiskyTotal = 0; G.capsRiskyGot = 0;
     G.px = 0; G.pvx = 0; G.inv = 0; G.shake = 0; G.kick = 0; G.stumble = 0; G.slip = 0; G.events = [];
-    G.score = 0; G.combo = 0; G.comboT = 0; G.nearMisses = 0; G.hitstop = 0; G.slowmo = 0; G.flash = 0; G.lastHitRecent = 0;
+    G.score = 0; G.combo = 0; G.comboT = 0; G.nearMisses = 0; G.hitstop = 0; G.dip = -1; G.speedK = 1; G.flash = 0; G.lastHitRecent = 0;
     G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 44; // prima fila vicina: il traffico arriva entro ~2 s G.endTimer = 0; G.endKind = null; G.lostBy = null;
     G.squeeze = 0; G.pushBack = 0; G.annoyed = 0; G.capNextD = 0; G.botX = null;
     G.fart78 = false; G.fart90 = false;
@@ -123,14 +123,22 @@ export function createSim(DATA) {
 
   function update(dt, input) {
     if (G.state !== 'play') return;
-    if (G.hitstop > 0) { G.hitstop -= dt; dt *= 0.08; }
-    else if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.58; }
+    // Solo un urto vero rallenta l'auto: calo reale di velocità, poi ritorno esatto alla velocità fissa.
+    // I "per un pelo" non toccano mai il tempo né la velocità.
+    if (G.dip >= 0) {
+      G.dip += dt;
+      const T = 0.66, DOWN = 0.16, HOLD = 0.24, LOW = 0.42;
+      if (G.dip >= T) { G.dip = -1; G.speedK = 1; }
+      else if (G.dip < DOWN) { const u = G.dip / DOWN; G.speedK = 1 - (1 - LOW) * (u * u * (3 - 2 * u)); }
+      else if (G.dip < HOLD) G.speedK = LOW;
+      else { const u = (G.dip - HOLD) / (T - HOLD); G.speedK = LOW + (1 - LOW) * (u * u * (3 - 2 * u)); }
+    } else G.speedK = 1;
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 3.5);
     if (G.kick > 0) G.kick = Math.max(0, G.kick - dt * 3.2);
 
     const lv = LEVELS[G.level];
     G.time += dt;
-    G.dist += DATA.speed * dt;
+    G.dist += DATA.speed * G.speedK * dt;
     generateUpTo(G.dist + 280);
     G.score += dt * 12;
 
@@ -202,7 +210,7 @@ export function createSim(DATA) {
         if (!o.hit && lat < hitLat + 1.05 && lat >= hitLat) {
           G.nearMisses++; G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 3.2;
           const pts = 75 * G.combo; G.score += pts;
-          G.slowmo = 0.12; G.flash = 0.65;
+          G.flash = 0.65;
           emit('nearmiss', { combo: G.combo, pts, x: ox });
           if (o.v > 0 && G.rng() < 0.72) emit('honk');
         }
@@ -213,6 +221,14 @@ export function createSim(DATA) {
       }
     }
     if (G.inv > 0) G.inv -= dt;
+    if (G.inv <= 0 && G.hits > 0) {
+      for (const o of G.objs) {
+        if (o.type === 'capsule' || o.type === 'oil' || o.hit) continue;
+        const rel = o.d - G.dist;
+        const halfL = (o.l + CAR.l) / 2 * 0.87;
+        if (Math.abs(rel) < halfL + 0.4 && Math.abs(laneX(o.lane) - G.px) < (o.w + CAR.w) / 2 * 0.87) { G.inv = 0.12; break; }
+      }
+    }
     if (G.shake > 0) G.shake -= dt;
     if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
     if (G.squeeze > 0) G.squeeze -= dt;
@@ -231,7 +247,7 @@ export function createSim(DATA) {
   }
   function onHit(o) {
     const lv = LEVELS[G.level];
-    o.hit = true; G.hits++; G.inv = 1.35; G.shake = 0.65; G.kick = 1.0; G.stumble = 0.5; G.lastHitRecent = 1.0; G.hitstop = 0.13; G.squeeze = 0.9;
+    o.hit = true; G.hits++; G.inv = 1.35; G.shake = 0.65; G.kick = 1.0; G.stumble = 0.5; G.lastHitRecent = 1.0; G.hitstop = 0; G.dip = 0; G.speedK = 1; G.squeeze = 0.9;
     G.turd += lv.hitPush; G.combo = 0; G.comboT = 0;
     const dir = laneX(o.lane) > G.px ? -1 : 1; G.pvx = dir * LW * 1.1;
     emit('hit', { x: G.px, type: o.type });

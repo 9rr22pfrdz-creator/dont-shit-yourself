@@ -29,6 +29,21 @@ function makeWoodTex(c1, c2) {
   return t;
 }
 
+function makeStarGeo() {
+  const shape = new THREE.Shape();
+  const spikes = 5, outer = 0.20, inner = 0.085;
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = (i / (spikes * 2)) * Math.PI * 2 + Math.PI / 2;
+    const x = Math.cos(a) * r, y = Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 1 });
+  g.center();
+  return g;
+}
+
 function makeFaceTex() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const ctx = c.getContext('2d');
@@ -163,6 +178,7 @@ export function createCutscene3D() {
     const wc = new THREE.Group(); wc.position.set(0, 0, -0.55);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.62, 16), porc); base.position.set(0, 0.31, 0.22); wc.add(base);
     const bowl = new THREE.Mesh(roundedBox(1.10, 0.44, 1.18, 0.20, 3), porc); bowl.position.set(0, 0.72, 0.25); wc.add(bowl);
+    const seat = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.075, 10, 28), porc); seat.rotation.x = Math.PI / 2; seat.scale.set(1.0, 1.18, 1); seat.position.set(0, 0.97, 0.27); wc.add(seat);
     const tank = new THREE.Mesh(roundedBox(1.02, 1.15, 0.48, 0.12, 2), porc); tank.position.set(0, 1.42, -0.44); wc.add(tank);
     const lid = new THREE.Mesh(roundedBox(0.96, 0.92, 0.10, 0.04, 2), porc); lid.position.set(0, 1.35, -0.14); lid.rotation.x = -0.12; wc.add(lid);
     const flush = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 12), chrome); flush.position.set(0, 2.02, -0.44); wc.add(flush);
@@ -188,10 +204,15 @@ export function createCutscene3D() {
     const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshLambertMaterial({ map: face.tex }));
     headMesh.rotation.y = -Math.PI / 2; // porta u=0.5 davanti (+Z)
     head.add(headMesh);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.30), capM);
-    cap.position.y = 0.03; head.add(cap);
-    const brim = new THREE.Mesh(roundedBox(0.40, 0.055, 0.26, 0.025, 1), brimM);
-    brim.position.set(0.06, 0.24, 0.33); brim.rotation.x = -0.12; brim.rotation.y = 0.25; head.add(brim);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.445, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.46), capM);
+    cap.position.y = 0.015; head.add(cap);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.425, 0.035, 8, 28), brimM);
+    band.rotation.x = Math.PI / 2; band.position.y = 0.07; head.add(band);
+    const brim = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), brimM);
+    brim.scale.set(1.05, 0.16, 1.25);
+    brim.position.set(0.0, 0.075, 0.40); brim.rotation.x = 0.18; head.add(brim);
+    const button = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), brimM);
+    button.position.set(0, 0.455, 0); head.add(button);
     hero.add(head);
 
     const sleeveM = shirtM;
@@ -211,15 +232,31 @@ export function createCutscene3D() {
       hero.add(arm);
     }
 
-    legL = new THREE.Group(); legL.position.set(-0.22, 0.86, 0.10);
-    const l1 = new THREE.Mesh(roundedBox(0.26, 0.72, 0.26, 0.08, 2), pantsM); l1.position.y = -0.36; legL.add(l1);
-    const s1 = new THREE.Mesh(roundedBox(0.28, 0.16, 0.42, 0.05, 1), shoeM); s1.position.set(0, -0.74, 0.08); legL.add(s1);
-    hero.add(legL);
-
-    legR = new THREE.Group(); legR.position.set(0.22, 0.86, 0.10);
-    const l2 = new THREE.Mesh(roundedBox(0.26, 0.72, 0.26, 0.08, 2), pantsM); l2.position.y = -0.36; legR.add(l2);
-    const s2 = new THREE.Mesh(roundedBox(0.28, 0.16, 0.42, 0.05, 1), shoeM); s2.position.set(0, -0.74, 0.08); legR.add(s2);
-    hero.add(legR);
+    const legs = [];
+    function makeLeg(sx) {
+      const hip = new THREE.Group(); hip.position.set(sx * 0.22, 0.90, 0.04);
+      const thighSkin = new THREE.Mesh(roundedBox(0.25, 0.62, 0.25, 0.08, 2), skinM); thighSkin.position.y = -0.30; hip.add(thighSkin);
+      const thighPants = new THREE.Mesh(roundedBox(0.28, 0.48, 0.28, 0.08, 2), pantsM); thighPants.position.y = -0.22; hip.add(thighPants);
+      const knee = new THREE.Group(); knee.position.set(0, -0.60, 0); hip.add(knee);
+      const shinSkin = new THREE.Mesh(roundedBox(0.22, 0.42, 0.22, 0.07, 2), skinM); shinSkin.position.y = -0.21; knee.add(shinSkin);
+      const shinSit = new THREE.Mesh(roundedBox(0.22, 0.86, 0.22, 0.07, 2), skinM); shinSit.position.y = -0.43; shinSit.visible = false; knee.add(shinSit);
+      const shinPants = new THREE.Mesh(roundedBox(0.26, 0.42, 0.26, 0.07, 2), pantsM); shinPants.position.y = -0.20; knee.add(shinPants);
+      const shoe = new THREE.Mesh(roundedBox(0.28, 0.16, 0.42, 0.05, 1), shoeM); shoe.position.set(0, -0.46, 0.08); knee.add(shoe);
+      // pantaloni abbassati: fagotto di stoffa attorno alla caviglia (cartoon, non esplicito)
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.075, 8, 16), pantsM); cuff.rotation.x = Math.PI / 2; cuff.position.y = -0.36; knee.add(cuff);
+      const cuff2 = new THREE.Mesh(roundedBox(0.34, 0.14, 0.32, 0.05, 1), pantsM); cuff2.position.y = -0.34; knee.add(cuff2);
+      hero.add(hip);
+      const L = { hip, knee, thighPants, shinPants, cuff, cuff2, shinSkin, shinSit, shoe };
+      legs.push(L);
+      return L;
+    }
+    const legLD = makeLeg(-1), legRD = makeLeg(1);
+    legL = legLD.hip; legR = legRD.hip;
+    hero.userData.legs = legs;
+    // slip cartoon sotto la maglietta quando è seduto (copre i fianchi, niente dettagli)
+    const briefs = new THREE.Mesh(roundedBox(0.70, 0.30, 0.50, 0.10, 2), mat('#f4f1ea'));
+    briefs.position.set(0, 0.92, 0.02); briefs.visible = false; hero.add(briefs);
+    hero.userData.briefs = briefs;
 
     root.add(hero);
 
@@ -238,7 +275,7 @@ export function createCutscene3D() {
 
     // Stelline dorate 3D che ruotano intorno alla testa nel sorriso finale
     stars = [];
-    const starGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const starGeo = makeStarGeo();
     const starMat = new THREE.MeshBasicMaterial({ color: '#ffd43b' });
     for (let i = 0; i < 6; i++) {
       const s = new THREE.Mesh(starGeo, starMat);
@@ -263,26 +300,37 @@ export function createCutscene3D() {
     face.draw(phase, t);
 
     // Posizione e posa del personaggio
+    const legList = hero.userData.legs;
     if (runK < 1) {
-      hero.position.set(-2.4 + 2.4 * ease, Math.abs(Math.sin(t * 16)) * 0.16, 0.25 - 0.35 * ease);
+      hero.position.set(-2.4 + 2.4 * ease, Math.abs(Math.sin(t * 16)) * 0.16, 0.55 - 0.55 * ease);
       hero.rotation.y = (1 - ease) * 0.9;
-      legL.rotation.x = Math.sin(t * 16) * 0.6;
-      legR.rotation.x = -Math.sin(t * 16) * 0.6;
-      armL.rotation.x = -Math.sin(t * 16) * 0.5;
-      armR.rotation.x = Math.sin(t * 16) * 0.5;
+      legL.rotation.set(Math.sin(t * 16) * 0.6, 0, 0);
+      legR.rotation.set(-Math.sin(t * 16) * 0.6, 0, 0);
+      for (const L of legList) { L.knee.rotation.x = 0; L.thighPants.visible = true; L.shinPants.visible = true; L.shinSkin.visible = true; L.shinSit.visible = false; L.shoe.position.y = -0.46; L.cuff.visible = false; L.cuff2.visible = false; }
+      hero.userData.briefs.visible = false;
+      armL.rotation.set(-Math.sin(t * 16) * 0.5, 0, 0);
+      armR.rotation.set(Math.sin(t * 16) * 0.5, 0, 0);
       head.rotation.set(0, 0, 0);
     } else {
-      const shake = phase === 'busy' ? Math.sin(t * 36) * 0.035 : 0;
-      const drop = phase === 'sigh' || phase === 'smile' ? -0.05 : 0;
-      hero.position.set(-0.62 + shake, -0.10 + drop, 0.18);
+      const shake = phase === 'busy' ? Math.sin(t * 36) * 0.03 : 0;
+      const drop = phase === 'sigh' || phase === 'smile' ? -0.03 : 0;
+      // fianchi sul sedile, centrato sulla tazza (tazza a z ≈ -0.28, sedile a y ≈ 1.0)
+      hero.position.set(shake, 0.16 + drop, -0.30);
       hero.rotation.y = 0;
-      // Seduto sul WC: cosce in avanti
-      legL.rotation.x = -1.35; legR.rotation.x = -1.35;
-      legL.rotation.z = 0.38; legR.rotation.z = -0.38;
-      legL.position.set(-0.24, 0.80, 0.30); legR.position.set(0.24, 0.80, 0.30);
+      // cosce orizzontali in avanti, ginocchia piegate, piedi a terra
+      for (const L of legList) {
+        L.hip.rotation.set(-Math.PI / 2, 0, 0);
+        L.knee.rotation.set(Math.PI / 2, 0, 0);
+        L.thighPants.visible = false; L.shinPants.visible = false;
+        L.shinSkin.visible = false; L.shinSit.visible = true;
+        L.shoe.position.y = -0.90;
+        L.cuff.position.y = -0.78; L.cuff2.position.y = -0.76;
+        L.cuff.visible = true; L.cuff2.visible = true;
+      }
+      legL.rotation.z = 0; legR.rotation.z = 0;
+      hero.userData.briefs.visible = true;
       // braccia appoggiate sulle cosce, attaccate alle spalle
-      armL.rotation.x = -0.55; armR.rotation.x = -0.55;
-      armL.rotation.z = -0.08; armR.rotation.z = 0.08;
+      armL.rotation.set(-0.75, 0, -0.05); armR.rotation.set(-0.75, 0, 0.05);
       head.rotation.x = phase === 'busy' ? 0.16 : phase === 'sigh' ? -0.24 : -0.04;
       head.rotation.z = phase === 'smile' ? Math.sin(t * 5) * 0.06 : 0;
     }
@@ -309,22 +357,23 @@ export function createCutscene3D() {
 
     // Stelle dorate + luce calda nel sorriso finale
     const smileOn = phase === 'smile';
-    warmLight.intensity = smileOn ? 18 : 0;
+    warmLight.intensity = smileOn ? 1.6 : 0;
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       s.visible = smileOn;
       if (smileOn) {
         const a = t * 2.6 + i * (Math.PI * 2 / stars.length);
-        s.position.set(Math.cos(a) * 0.78, 2.62 + Math.sin(t * 4 + i) * 0.12, 0.15 + Math.sin(a) * 0.45);
-        s.scale.setScalar(1.25);
-        s.rotation.y = t * 4 + i; s.rotation.x = t * 2;
+        s.position.set(Math.cos(a) * 0.80, 2.70 + Math.sin(t * 4 + i) * 0.12, 0.35 + Math.sin(a) * 0.30);
+        s.scale.setScalar(1.0);
+        s.rotation.set(0, 0, t * 1.5 + i);
       }
     }
 
     // Camera 3D morbida che si avvicina leggermente
+    // tre quarti leggero: si vede il fianco e le cosce in avanti, lui resta centrato nel ritratto
     const zoom = Math.min(1, t / 3.8);
-    camera.position.set(0.25 - zoom * 0.15, 2.35 - zoom * 0.20, 5.2 - zoom * 1.0);
-    camera.lookAt(0, 1.55, -0.35);
+    camera.position.set(3.1 - zoom * 0.2, 2.9 - zoom * 0.10, 3.6 - zoom * 0.3);
+    camera.lookAt(0.0, 1.05, 0.10);
     if (renderer) renderer.render(scene, camera);
   }
 

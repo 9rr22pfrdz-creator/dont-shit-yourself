@@ -244,7 +244,7 @@ function updateCamera(dt, menuMode) {
   camera.position.set(cam.x, cam.y, cam.z);
 
   const baseFov = W < H ? 68 : 58;
-  const wantFov = baseFov + clamp((G.turd - 0.55) * 6, 0, 3.5) + (G.slowmo > 0 ? 4 : 0) + kick * 3.5;
+  const wantFov = baseFov + clamp((G.turd - 0.55) * 6, 0, 3.5) + kick * 3.5;
   if (Math.abs(wantFov - cam.fov) > 0.05) {
     cam.fov += (wantFov - cam.fov) * Math.min(1, dt * 8);
     camera.fov = cam.fov; camera.updateProjectionMatrix();
@@ -315,7 +315,22 @@ const A = {
   horn() { this.tone(420, 400, 0.25, 'square', 0.07); this.tone(520, 500, 0.25, 'square', 0.05); },
   crash() { this.burst(0.35, 0.6, 900, 120, 0.8); this.tone(140, 50, 0.3, 'triangle', 0.5); this.burst(0.2, 0.3, 4000, 2000, 2); },
   pickup() { [660, 880, 1320, 1760].forEach((f, i) => this.tone(f, f, 0.16, 'sine', 0.22, i * 0.06)); this.tone(200, 120, 0.25, 'sine', 0.25); },
-  nearmiss(combo) { const b = 700 + Math.min(combo, 8) * 80; this.tone(b, b * 1.5, 0.12, 'triangle', 0.18); this.burst(0.25, 0.18, 1500, 4000, 1.5); },
+  nearmiss(combo) { this.pling(combo); },
+  // "Pling" brillante e corto, sale di un semitono per ogni combo
+  pling(combo) {
+    if (!this.ctx) return;
+    const n = Math.max(0, Math.min((combo || 1) - 1, 10));
+    const f = 1046.5 * Math.pow(2, n / 12);
+    const t = this.t;
+    const partials = [[1, 0.34, 0.22], [2.0, 0.14, 0.14], [3.01, 0.07, 0.09], [4.2, 0.035, 0.06]];
+    for (const [m, v, d] of partials) {
+      const o = this.ctx.createOscillator(), gg = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f * m, t);
+      gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(v, t + 0.004); gg.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(gg); gg.connect(this.master); o.start(t); o.stop(t + d + 0.03);
+    }
+    this.cutLog && this.cutLog.push({ k: 'pling', combo: combo || 1, f });
+  },
   click() { this.tone(700, 500, 0.06, 'square', 0.08); },
   heartbeat() { this.tone(70, 45, 0.12, 'sine', 0.55); this.tone(65, 40, 0.14, 'sine', 0.45, 0.18); },
   gurgle() { for (let i = 0; i < 5; i++) { const f = 90 + Math.random() * 120; this.tone(f, f * 0.6, 0.12, 'sine', 0.18, i * 0.09); } },
@@ -341,14 +356,66 @@ const A = {
     this.burst(dur, big ? 0.25 : 0.12, 500, 200, 0.7);
   },
   plop() { this.tone(300, 90, 0.12, 'sine', 0.3); },
+  // "aaaaahh" di sollievo: voce sintetizzata a formanti (sorgente glottale + rumore di fiato),
+  // intonazione che scende, vibrato leggero. Dura ~1.05 s, finisce prima del sorriso.
   sigh() {
     if (!this.ctx) return;
-    const t = this.t, dur = 1.3;
-    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
-    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2; bp.frequency.setValueAtTime(1500, t); bp.frequency.exponentialRampToValueAtTime(550, t + dur);
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(bp); bp.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.1);
-    this.tone(230, 150, dur * 0.9, 'triangle', 0.08, 0.05);
+    const ctx = this.ctx, t = this.t, dur = 1.05;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(0.9, t + 0.10);
+    out.gain.setValueAtTime(0.9, t + 0.55);
+    out.gain.exponentialRampToValueAtTime(0.55, t + 0.82);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    out.connect(this.master);
+
+    // sorgente glottale: dente di sega con caduta di tono e un po' di vibrato
+    const src = ctx.createOscillator(); src.type = 'sawtooth';
+    src.frequency.setValueAtTime(196, t);
+    src.frequency.linearRampToValueAtTime(208, t + 0.12);
+    src.frequency.exponentialRampToValueAtTime(150, t + 0.62);
+    src.frequency.exponentialRampToValueAtTime(112, t + dur);
+    const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = 5.2;
+    const vibG = ctx.createGain(); vibG.gain.setValueAtTime(0.5, t); vibG.gain.linearRampToValueAtTime(4.5, t + dur);
+    vib.connect(vibG); vibG.connect(src.frequency);
+    const tilt = ctx.createBiquadFilter(); tilt.type = 'lowpass'; tilt.frequency.value = 3200; tilt.Q.value = 0.7;
+    src.connect(tilt);
+
+    // formanti della "a" aperta: F1 ~730, F2 ~1150, F3 ~2600, con leggera discesa verso la fine
+    const formants = [[730, 620, 7, 1.0], [1180, 1020, 9, 0.62], [2600, 2400, 11, 0.22], [3400, 3200, 12, 0.08]];
+    for (const [f0, f1, q, amp] of formants) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const fg = ctx.createGain(); fg.gain.value = amp;
+      tilt.connect(bp); bp.connect(fg); fg.connect(out);
+    }
+
+    // fiato: rumore filtrato sulle stesse formanti, più presente all'inizio e in coda
+    const br = ctx.createBufferSource(); br.buffer = this.noise; br.loop = true;
+    const bmix = ctx.createGain();
+    bmix.gain.setValueAtTime(0.55, t); bmix.gain.linearRampToValueAtTime(0.22, t + 0.25); bmix.gain.linearRampToValueAtTime(0.6, t + dur);
+    for (const [f0, f1, q, amp] of formants.slice(0, 3)) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q * 0.8;
+      bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const fg = ctx.createGain(); fg.gain.value = amp * 0.35;
+      br.connect(bp); bp.connect(fg); fg.connect(bmix);
+    }
+    bmix.connect(out);
+    // soffio largo iniziale "hh"
+    const hh = ctx.createBiquadFilter(); hh.type = 'bandpass'; hh.frequency.value = 1800; hh.Q.value = 0.6;
+    const hg = ctx.createGain(); hg.gain.setValueAtTime(0.25, t); hg.gain.exponentialRampToValueAtTime(0.02, t + 0.3);
+    br.connect(hh); hh.connect(hg); hg.connect(out);
+
+    src.start(t); vib.start(t); br.start(t);
+    src.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); br.stop(t + dur + 0.05);
+
+    // la musica si abbassa durante il sospiro e torna su prima del sorriso
+    if (this.music) {
+      const mg = this.music.gain.gain;
+      mg.cancelScheduledValues(t);
+      mg.setTargetAtTime(0.04, t, 0.05);
+      mg.setTargetAtTime(0.15, t + dur, 0.12);
+    }
   },
   reliefJingle() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.25, 'triangle', 0.18, i * 0.11)); },
   fanfare() { [392, 523, 659, 784, 659, 784, 1046].forEach((f, i) => this.tone(f, f, 0.3, 'square', 0.1, i * 0.13)); },
@@ -602,14 +669,14 @@ function win() {
   G.cut = { t: 0, stars, ev: {}, world2: LEVELS[idx].wi === 1 };
   setState('cutscene');
 }
-function cutEvent(name, fn) { const c = G.cut; if (!c.ev[name]) { c.ev[name] = 1; fn(); } }
+function cutEvent(name, fn) { const c = G.cut; if (!c.ev[name]) { c.ev[name] = 1; (window.__cutAudio = window.__cutAudio || []).push({ name, t: +c.t.toFixed(3) }); fn(); } }
 const CUT_LEN = 5.5;
 function updateCut(dt) {
   const c = G.cut; if (!c) return; c.t += dt;
   if (c.t > 1.0) cutEvent('sit', () => A.plop());
-  if (c.t > 1.9) cutEvent('p1', () => A.fart(false));
-  if (c.t > 2.5) cutEvent('p2', () => { A.plop(); setTimeout(() => A.fart(false), 120); });
-  if (c.t > 2.9) cutEvent('sigh', () => A.sigh());
+  if (c.t > 1.55) cutEvent('p1', () => A.fart(false));
+  if (c.t > 2.1) cutEvent('p2', () => { A.plop(); A.fart(false); });
+  if (c.t >= 2.8) cutEvent('sigh', () => A.sigh());
   if (c.t > 3.95) cutEvent('smile', () => A.reliefJingle());
   if (c.t >= CUT_LEN) finishCutscene();
 }
@@ -690,7 +757,7 @@ function syncScene(dt) {
   hero.visible = G.state !== 'cutscene' && G.state !== 'win';
   if (hero.userData.setHitFlash) hero.userData.setHitFlash(G.state === 'play' ? G.inv : 0);
   hero.userData.setBrake(G.stumble > 0);
-  for (const w of hero.userData.wheels) w.rotation.x -= dt * DATA.speed * 2.5 * (G.state === 'pause' ? 0 : 1);
+  for (const w of hero.userData.wheels) w.rotation.x -= dt * DATA.speed * (G.state === 'play' || G.state === 'ending' ? (G.speedK == null ? 1 : G.speedK) : 1) * 2.5 * (G.state === 'pause' ? 0 : 1);
   if (G.state === 'play' && (Math.abs(G.steer) > 0.72 || G.slip > 0) && Math.random() < dt * 26) {
     spawnSmoke(hero.position.x - 0.65, 0.16, hero.position.z + 1.45, '#e8ecf2', 1, 0.12);
     spawnSmoke(hero.position.x + 0.65, 0.16, hero.position.z + 1.45, '#e8ecf2', 1, 0.12);
@@ -810,7 +877,7 @@ function frame(ts) {
   try {
     // qualità adattiva
     if (settings.quality === 'auto' && ftSamples.length >= 200 && ftAvg > 24 && quality === 'high') { quality = 'low'; applyQuality(); }
-    if (G.state === 'play' && !G.sim) { const sdt = G.slowmo > 0 ? dt * 0.58 : dt; sim.update(sdt, readInput()); handleEvents(); tensionAudio(dt); }
+    if (G.state === 'play' && !G.sim) { sim.update(dt, readInput()); handleEvents(); tensionAudio(dt); }
     else if (G.state === 'ending' && !G.sim) {
       G.endTimer += dt;
       if (G.endTimer > 3.2) {
@@ -886,6 +953,7 @@ requestAnimationFrame(frame);
 window.__gameReady = true;
 
 window.DSY = {
+  audio: A,
   G, LEVELS, tilt, settings, sim,
   startLevel, setState, controlMode,
   save: () => save,
