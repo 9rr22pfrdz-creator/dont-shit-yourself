@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1d2433">
+<title>Don't Shit Yourself</title>
+<link rel="manifest" href="manifest.json?v=20261230214508">
+<link rel="icon" href="icon.svg?v=20261230214508" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg?v=20261230214508">
+<link rel="stylesheet" href="style.css?v=20261230214508">
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="hudTop">
+      <button id="pauseBtn" class="icon" aria-label="Pausa">❚❚</button>
+      <div id="distBox"><div id="lvlName"></div><div id="distBar"><div id="distFill"></div><span id="distTxt"></span><span id="homeIco">🏠</span></div></div>
+      <button id="muteBtn" class="icon" aria-label="Audio">🔊</button>
+    </div>
+    <button id="recalBtn" class="small hidden">Ricalibra</button>
+    <div id="ctrlHint" class="hidden"></div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div class="titleWrap">
+      <h1><span class="t1">DON'T</span><span class="t2">SHIT YOURSELF</span></h1>
+      <canvas id="menuArt" width="300" height="150"></canvas>
+      <p class="tag">Deve tornare a casa. Di corsa. Prima che sia troppo tardi.</p>
+    </div>
+    <button id="playBtn" class="big">Gioca</button>
+    <button id="levelsBtn" class="ghost">Livelli</button>
+    <p class="best" id="menuBest"></p>
+    <div class="row">
+      <button id="settingsBtn" class="ghost small2">Impostazioni</button>
+      <button id="muteBtn2" class="ghost small2">🔊 Audio</button>
+    </div>
+    <p class="ver" id="ver"></p>
+  </div>
+
+  <div id="levels" class="screen hidden">
+    <h2>Livelli</h2>
+    <div id="worldList"></div>
+    <button id="levelsBack" class="ghost">Indietro</button>
+  </div>
+
+  <div id="settings" class="screen hidden">
+    <h2>Impostazioni</h2>
+    <div class="opt"><label>Comandi</label>
+      <div class="seg" id="segCtrl"><button data-v="auto">Automatico</button><button data-v="tilt">Inclinazione</button><button data-v="touch">Dito</button></div>
+    </div>
+    <div class="opt"><label for="sens">Sensibilità inclinazione: <b id="sensV"></b></label>
+      <input id="sens" type="range" min="0.5" max="2" step="0.1" value="1">
+    </div>
+    <div class="opt"><label>Inverti inclinazione</label>
+      <div class="seg" id="segInv"><button data-v="0">No</button><button data-v="1">Sì</button></div>
+    </div>
+    <p class="help">Tieni il telefono come ti è comodo e premi Gioca: quella posizione diventa il centro. Se la macchina tira da un lato, premi Ricalibra. Senza sensore si guida trascinando il dito, sul computer con le frecce.</p>
+    <button id="settingsBack" class="ghost">Indietro</button>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <h2>Pausa</h2>
+    <p id="pauseWhy" class="help"></p>
+    <button id="resumeBtn">Riprendi</button>
+    <button id="pauseRetry" class="ghost">Ricomincia livello</button>
+    <button id="pauseLevels" class="ghost">Livelli</button>
+  </div>
+
+  <div id="lose" class="screen dim hidden">
+    <div class="panel losePanel">
+      <h2>Hai perso,<br>ti sei cacato sotto!</h2>
+      <p class="en">Oh no, I shit my pants!</p>
+      <p class="stat" id="loseStat"></p>
+      <button id="loseRetry">Riprova</button>
+      <button id="loseLevels" class="ghost">Livelli</button>
+    </div>
+  </div>
+
+  <div id="skipHint" class="hidden">Tocca per saltare</div>
+
+  <div id="win" class="screen dim hidden">
+    <div class="panel winPanel">
+      <div id="winStars"></div>
+      <h2 id="winTitle">Livello completato!</h2>
+      <p class="sub" id="winSub">Sei riuscito a non cacarti sotto!</p>
+      <p class="stat" id="winStat"></p>
+      <button id="nextBtn">Prossimo livello</button>
+      <button id="winRetry" class="ghost">Riprova</button>
+      <button id="winLevels" class="ghost">Livelli</button>
+    </div>
+  </div>
+
+  <div id="rotate" class="hidden"><div>📱↻<br>Gira il telefono in verticale</div></div>
+  <div id="bootErr" class="hidden"><p>Il gioco non si è avviato.</p><button onclick="location.reload()">Riprova</button></div>
+</div>
+
+<script>window.APP_VERSION = '20261230214508';</script>
+<script src="levels.js?v=20261230214508" onerror="window.__loadFail=1"></script>
+<script src="game.js?v=20261230214508" onerror="window.__loadFail=1"></script>
+<script>
+setTimeout(function () {
+  if (!window.__gameReady) {
+    var e = document.getElementById('bootErr'); if (e) e.classList.remove('hidden');
+    var p = document.getElementById('playBtn'); if (p) { p.disabled = true; p.textContent = 'Errore'; }
+  }
+}, 8000);
+</script>
+<script>
+if ('serviceWorker' in navigator) { try { window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js?v=20261230214508').catch(function(){}); }); } catch (e) {} }
+</script>
+</body>
+</html>
