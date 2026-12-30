@@ -855,6 +855,6 @@ window.DSY = {
   skipCutscene,
   perf() { const s = ftSamples.slice().sort((a, b) => a - b); return { avg: s.reduce((a, b) => a + b, 0) / (s.length || 1), p95: s[Math.floor(s.length * 0.95)] || 0, n: s.length, pixelRatio, quality, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
   resetPerf() { ftSamples = []; },
-  renderer, scene, camera
+  renderer, scene, camera, world: () => world
 };
 })();

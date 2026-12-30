@@ -9,17 +9,19 @@ function canvasTex(w, h, draw, repeat) {
   return t;
 }
 
-// texture della strada: asfalto, linee di corsia tratteggiate, bordi
+// texture della strada: asfalto pulito con grana leggera (le strisce sono geometria 3D nitida)
 function roadTexture(night) {
-  return canvasTex(256, 512, (x, w, h) => {
-    x.fillStyle = night ? '#3a3f4e' : '#4b4e57'; x.fillRect(0, 0, w, h);
-    // grana
-    for (let i = 0; i < 2500; i++) { const v = Math.random(); x.fillStyle = v < 0.5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.06)'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    const laneW = w / 4;
-    x.fillStyle = night ? '#d8d2b0' : '#f2f2f2';
-    for (let l = 1; l < 4; l++) { x.fillRect(l * laneW - 3, 40, 6, 200); }
-    x.fillStyle = night ? '#e8e0b8' : '#ffffff';
-    x.fillRect(6, 0, 6, h); x.fillRect(w - 12, 0, 6, h);
+  return canvasTex(256, 256, (x, w, h) => {
+    x.fillStyle = night ? '#333948' : '#484b54'; x.fillRect(0, 0, w, h);
+    // leggere fasce di usura corsie
+    const lw = w / 4;
+    x.fillStyle = night ? 'rgba(0,0,0,.08)' : 'rgba(0,0,0,.05)';
+    for (let l = 0; l < 4; l++) x.fillRect(l * lw + lw * 0.22, 0, lw * 0.56, h);
+    for (let i = 0; i < 1800; i++) {
+      const v = Math.random();
+      x.fillStyle = v < 0.5 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.055)';
+      x.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    }
   }, true);
 }
 
@@ -94,6 +96,41 @@ export function buildWorld(scene, theme) {
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, ROAD_LEN), new THREE.MeshLambertMaterial({ map: rTex, emissive: night ? '#3c4258' : '#000000', emissiveMap: night ? rTex : null, emissiveIntensity: night ? 0.75 : 0 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -ROAD_LEN / 2 + 40); root.add(road);
 
+  // segnaletica orizzontale 3D nitida fino all'orizzonte (nessuna sfocatura da mipmap)
+  const markMat = new THREE.MeshBasicMaterial({ color: night ? '#e5dfb8' : '#f7f7f5', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const sx of [-1, 1]) {
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.22, ROAD_LEN), markMat);
+    edge.rotation.x = -Math.PI / 2;
+    edge.position.set(sx * (ROAD_W / 2 - 0.28), 0.02, -ROAD_LEN / 2 + 40);
+    root.add(edge);
+  }
+  const DASH_STEP = 10, N_DASH = 38;
+  const dashGeo = new THREE.PlaneGeometry(0.18, 3.6);
+  dashGeo.rotateX(-Math.PI / 2);
+  const dashInst = new THREE.InstancedMesh(dashGeo, markMat, N_DASH * 3);
+  dashInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  dashInst.frustumCulled = false;
+  root.add(dashInst);
+  const _dummy = new THREE.Object3D();
+  const dashZ = new Float32Array(N_DASH);
+  function updateDashes(dist) {
+    const shift = ((dist % DASH_STEP) + DASH_STEP) % DASH_STEP;
+    const baseZ = 30 - N_DASH * DASH_STEP;
+    const lw = ROAD_W / 4;
+    let idx = 0;
+    for (let i = 0; i < N_DASH; i++) {
+      const z = baseZ + i * DASH_STEP + shift;
+      dashZ[i] = z;
+      for (let l = 1; l < 4; l++) {
+        _dummy.position.set(-ROAD_W / 2 + l * lw, 0.025, z);
+        _dummy.updateMatrix();
+        dashInst.setMatrixAt(idx++, _dummy.matrix);
+      }
+    }
+    dashInst.instanceMatrix.needsUpdate = true;
+  }
+  updateDashes(0);
+
   const scrollers = []; // oggetti che scorrono e si ripetono
   const SEG = 24; // lunghezza segmento scenario
 
@@ -119,13 +156,16 @@ export function buildWorld(scene, theme) {
         const side = f;
         const m = [side, side, mat('#b0705a'), mat('#b0705a'), side, side];
         const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-        b.position.set(sx * (ROAD_W / 2 + 5 + w / 2 + Math.random() * 2), h / 2, 0);
+        const frontX = ROAD_W / 2 + 5.1 + Math.random() * 0.6;
+        b.position.set(sx * (frontX + w / 2), h / 2, 0);
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.5, d + 0.6), mat('#9c5a42')); roof.position.y = h / 2 + 0.25; b.add(roof);
         const grp = new THREE.Group(); grp.add(b);
-        // tende dei negozi al piano terra
+        // tende dei negozi attaccate alla facciata del palazzo
         if (Math.random() < 0.6) {
-          const aw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.15, d * 0.6), mat(['#d8402f', '#2f7fd8', '#3f9a4a', '#f0c030'][(Math.random() * 4) | 0]));
-          aw.position.set(sx * (ROAD_W / 2 + 5 - 0.1), 3.2, 0); aw.scale.x = 14; grp.add(aw);
+          const aw = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.24, d * 0.55), mat(['#d8402f', '#2f7fd8', '#3f9a4a', '#f0c030'][(Math.random() * 4) | 0]));
+          aw.position.set(sx * (frontX - 0.65), 3.3, 0);
+          aw.rotation.z = sx * 0.26;
+          grp.add(aw);
         }
         grp.userData.z0 = i * SEG + (sx > 0 ? 0 : SEG / 2);
         grp.position.z = -grp.userData.z0;
@@ -148,11 +188,10 @@ export function buildWorld(scene, theme) {
         const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.1), mat('#3a3f48')); arm.position.set(-sx * 0.8, 5.9, 0); grp.add(arm);
         const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), mat('#fff7d0')); lamp.position.set(-sx * 1.5, 5.75, 0); grp.add(lamp);
       } else {
-        // auto parcheggiata
+        // auto parcheggiata parallela al marciapiede
         const col = ['#d94b3d', '#3d7fd9', '#e8e3d5', '#8a8f99', '#4faa5a'][(Math.random() * 5) | 0];
-        const b = new THREE.Mesh(roundedBox(1.8, 0.7, 4.2, 0.25, 2), mat(col)); b.position.y = 0.7; grp.add(b);
-        const cab = new THREE.Mesh(roundedBox(1.6, 0.6, 2.1, 0.25, 2), mat('#2c4a6e')); cab.position.set(0, 1.3, 0.1); grp.add(cab);
-        grp.rotation.y = Math.PI / 2;
+        const b = new THREE.Mesh(roundedBox(1.75, 0.62, 4.0, 0.22, 2), mat(col)); b.position.y = 0.62; grp.add(b);
+        const cab = new THREE.Mesh(roundedBox(1.48, 0.56, 2.0, 0.22, 2), mat('#2c4a6e')); cab.position.set(0, 1.15, 0.1); grp.add(cab);
       }
       grp.position.set(sx * (ROAD_W / 2 + 2.2), 0.12, 0);
       grp.userData.z0 = i * (SEG * 1.3) + (sx > 0 ? 5 : 0);
@@ -251,21 +290,20 @@ export function buildWorld(scene, theme) {
   }
 
   function update(dist, finishDist) {
-    // texture strada: scorre verso la camera
-    rTex.offset.y = (dist / 8) % 1;
-    if (seaTexRef) seaTexRef.offset.y = (dist / 30) % 1;
+    // texture asfalto e mare: scorrono verso la camera (+Z)
+    rTex.offset.y = ((dist / 8) % 1 + 1) % 1;
+    if (seaTexRef) seaTexRef.offset.y = ((dist / 30) % 1 + 1) % 1;
+    updateDashes(dist);
     for (const s of scrollers) {
       const z0 = s.z0 != null ? s.z0 : s.obj.userData.z0;
-      let z = -z0 + dist;
-      z = ((z % s.span) + s.span) % s.span; // 0..span davanti? 
-      // vogliamo oggetti da dietro la camera (+30) fino a -span
-      s.obj.position.z = 30 - z;
-      if (s.obj.position.z > 30) s.obj.position.z -= s.span;
+      // raw cresce con dist: position.z cresce da (30 - span) fino a +30 (verso la camera), poi riparte in fondo
+      const raw = ((z0 + dist) % s.span + s.span) % s.span;
+      s.obj.position.z = (30 - s.span) + raw;
     }
     const rel = finishDist - dist;
     finish.visible = rel < 330 && rel > -30;
     finish.position.z = -rel;
   }
   const seaTexRef = night ? seaRef.material.map : null;
-  return { root, update, night, sun };
+  return { root, update, night, sun, scrollers, dashZ };
 }
