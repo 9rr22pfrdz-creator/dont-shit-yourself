@@ -53,7 +53,7 @@ button.big { font-size: 27px; padding: 12px 44px; }
 #recalBtn { pointer-events: auto; position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 64px); min-width: 0; font-size: 13px; padding: 7px 11px; border-radius: 12px;
   background: rgba(20,16,40,.7); box-shadow: 0 3px 0 rgba(0,0,0,.35); }
 #ctrlHint { position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 114px); background: rgba(20,16,40,.78);
-  padding: 6px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; max-width: 80%; transition: opacity .45s ease; }
+  padding: 6px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; max-width: 80%; transition: opacity .35s ease; }
 #ctrlHint.fadeOut { opacity: 0; pointer-events: none; }
 
 #worldList { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }

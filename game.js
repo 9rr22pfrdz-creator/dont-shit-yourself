@@ -515,7 +515,7 @@ function updateCtrlUI() {
   const m = controlMode();
   $('recalBtn').classList.toggle('hidden', !(G.state === 'play' && m === 'tilt'));
   const h = $('ctrlHint');
-  if (G.state === 'play' && m === 'touch' && G.time < 2.8 && Math.abs(G.px) < 0.45) {
+  if (G.state === 'play' && m === 'touch' && G.time < 1.9 && Math.abs(G.px) < 0.45) {
     h.classList.remove('hidden'); h.classList.remove('fadeOut');
     h.textContent = tilt.permission === 'denied' ? 'Sensore negato: trascina il dito' : 'Trascina il dito per guidare';
   } else h.classList.add('fadeOut');
@@ -609,8 +609,8 @@ function updateCut(dt) {
   if (c.t > 1.0) cutEvent('sit', () => A.plop());
   if (c.t > 1.9) cutEvent('p1', () => A.fart(false));
   if (c.t > 2.5) cutEvent('p2', () => { A.plop(); setTimeout(() => A.fart(false), 120); });
-  if (c.t > 3.3) cutEvent('sigh', () => A.sigh());
-  if (c.t > 4.2) cutEvent('smile', () => A.reliefJingle());
+  if (c.t > 2.9) cutEvent('sigh', () => A.sigh());
+  if (c.t > 3.95) cutEvent('smile', () => A.reliefJingle());
   if (c.t >= CUT_LEN) finishCutscene();
 }
 function skipCutscene() { if (G.state === 'cutscene') finishCutscene(); }
@@ -775,7 +775,8 @@ function drawHud(dt) {
     const cv = $('comboVal');
     if (G.combo > 1) { cv.classList.remove('hidden'); cv.textContent = 'COMBO x' + G.combo; } else cv.classList.add('hidden');
     $('vignette').classList.toggle('danger', G.turd > 0.72 && G.state === 'play');
-    if (G.time > 2.6 || Math.abs(G.px) > 0.45) $('ctrlHint').classList.add('fadeOut');
+    if (G.time > 1.9 || Math.abs(G.px) > 0.45) $('ctrlHint').classList.add('fadeOut');
+    if (G.time > 2.5) $('ctrlHint').classList.add('hidden');
   }
 }
 function rr(ctx, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -785,9 +786,9 @@ function ell(ctx, x, y, rx, ry, rot) { ctx.beginPath(); ctx.ellipse(x, y, Math.m
 function drawCutsceneOverlay() {
   const c = G.cut, t = c ? c.t : 0;
   let txt = '', col = '#1f7a3a';
-  if (t > 1.7 && t < 3.15) { txt = 'HNGGG…!'; col = '#a83820'; }
-  else if (t >= 3.15 && t < 4.15) { txt = 'Ahhh…!'; col = '#2a6cb8'; }
-  else if (t >= 4.15) { txt = 'CE L’HO FATTA!!'; col = '#1c8a3e'; }
+  if (t > 1.4 && t < 2.8) { txt = 'HNGGG…!'; col = '#a83820'; }
+  else if (t >= 2.8 && t < 3.9) { txt = 'Ahhh…!'; col = '#2a6cb8'; }
+  else if (t >= 3.9) { txt = 'CE L’HO FATTA!!'; col = '#1c8a3e'; }
   if (!txt) return;
   hctx.save();
   hctx.font = '900 28px sans-serif'; hctx.textAlign = 'center'; hctx.textBaseline = 'middle';

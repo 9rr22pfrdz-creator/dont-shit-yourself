@@ -302,47 +302,39 @@ export function createColon(canvas) {
     ctx.translate(sx, sy);
 
     const strain = clamp((danger - 0.68) / 0.32, 0, 1);
-    let headU = lerp(0.46, 1.12, clamp(danger, 0, 1));
+    let headU = lerp(0.48, 1.14, clamp(danger, 0, 1));
     if (st.pushBack > 0) headU -= Math.sin(clamp(st.pushBack, 0, 1) * Math.PI) * 0.06;
     let exitK = null;
-    if (st.exit != null) { exitK = clamp(st.exit, 0, 1); headU = lerp(1.24, 1.88, exitK); }
+    if (st.exit != null) { exitK = clamp(st.exit, 0, 1); headU = lerp(1.36, 1.56, exitK); }
     const mood = st.annoyed > 0 ? 'annoyed' : danger > 0.75 ? 'grin' : 'smug';
     const c = buttCenter();
 
+    drawButt(t, danger, 0, null);
     drawTube(t, danger, squeeze);
 
     if (exitK == null) {
-      // Stronzo nel tubo: si ferma pulito all'imbocco del retto senza scivolare sopra le natiche
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.36, H); ctx.clip();
-      drawTurd(headU, t, mood, squeeze, 0.6);
-      ctx.restore();
+      // Prima le natiche, poi lo stronzo SOPRA: la faccia resta sempre leggibile, a ogni livello di pericolo
       drawButt(t, danger, strain, null);
-      // A pericolo alto la punta fa capolino DENTRO l'ano che si dilata
-      if (strain > 0.12) {
-        ctx.fillStyle = '#6b3f1d';
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, P.height * 0.048 * strain + 1.5, P.height * 0.115 * strain, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(215,155,95,.55)';
-        ctx.beginPath(); ctx.ellipse(c.x - 1, c.y - P.height * 0.03 * strain, P.height * 0.016 * strain + 0.5, P.height * 0.045 * strain, 0, 0, Math.PI * 2); ctx.fill();
-      }
+      drawTurd(headU, t, mood, squeeze, 0.6);
     } else {
-      // 1) Parte di coda ancora dentro il colon (a sinistra delle natiche)
+      // USCITA: la coda resta nel colon, lo stronzo passa DENTRO l'ano dilatato e la faccia esce per prima
+      // 1) coda ancora dentro il colon (a sinistra delle natiche)
       ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.42, H); ctx.clip();
+      ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.62, H); ctx.clip();
       drawTurd(headU, t, 'grin', 0, 0.4);
       ctx.restore();
 
-      // 2) Natiche con ano che si spalanca intorno allo stronzo
-      const stretch = clamp(0.35 + exitK * 0.85, 0, 1.15);
+      // 2) natiche con ano spalancato
+      const stretch = clamp(0.55 + exitK * 0.6, 0, 1.15);
       drawButt(t, 1, 1, stretch);
 
-      // 3) Lo stronzo ESCE FISICAMENTE DAL BUCO (punta e faccia sorridente per prime!), mascherato sul bordo sinistro dell'ano
+      // 3) parte che sta attraversando / è uscita dal buco: visibile dall'interno del foro verso destra
       const ar = c.R * 0.30;
       const holeRx = ar * (0.35 + stretch * 0.65);
       const holeRy = ar * (0.78 + stretch * 0.35);
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(c.x, c.y, holeRx * 0.82, holeRy * 0.96, 0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.ellipse(c.x, c.y, holeRx * 0.95, holeRy * 1.02, 0, Math.PI * 0.5, Math.PI * 1.5);
       ctx.lineTo(W + 40, 0);
       ctx.lineTo(W + 40, H);
       ctx.closePath();
@@ -350,18 +342,18 @@ export function createColon(canvas) {
       drawTurd(headU, t, 'grin', 0, 0.35);
       ctx.restore();
 
-      // 4) Bordo dello sfintere che avvolge e stringe la base dello stronzo proprio all'uscita
+      // 4) bordo sinistro dello sfintere che avvolge la base, dietro la faccia
       ctx.save();
       ctx.strokeStyle = '#7a2632';
       ctx.lineWidth = 4.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(c.x, c.y, holeRx * 0.86, holeRy * 0.98, 0, Math.PI * 0.60, Math.PI * 1.40);
+      ctx.ellipse(c.x, c.y, holeRx * 0.98, holeRy * 1.04, 0, Math.PI * 0.62, Math.PI * 1.38);
       ctx.stroke();
       ctx.strokeStyle = '#e58684';
       ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.ellipse(c.x - 2, c.y, holeRx * 0.96, holeRy * 1.06, 0, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.ellipse(c.x - 2, c.y, holeRx * 1.08, holeRy * 1.12, 0, Math.PI * 0.66, Math.PI * 1.34);
       ctx.stroke();
       ctx.restore();
 

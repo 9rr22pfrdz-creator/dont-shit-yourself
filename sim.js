@@ -30,7 +30,7 @@ export function createSim(DATA) {
     G.hits = 0; G.caps = 0; G.capsRiskyTotal = 0; G.capsRiskyGot = 0;
     G.px = 0; G.pvx = 0; G.inv = 0; G.shake = 0; G.kick = 0; G.stumble = 0; G.slip = 0; G.events = [];
     G.score = 0; G.combo = 0; G.comboT = 0; G.nearMisses = 0; G.hitstop = 0; G.slowmo = 0; G.flash = 0; G.lastHitRecent = 0;
-    G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 105; G.endTimer = 0; G.endKind = null; G.lostBy = null;
+    G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 44; // prima fila vicina: il traffico arriva entro ~2 s G.endTimer = 0; G.endKind = null; G.lostBy = null;
     G.squeeze = 0; G.pushBack = 0; G.annoyed = 0; G.capNextD = 0; G.botX = null;
     G.fart78 = false; G.fart90 = false;
     generateUpTo(G.dist + 520);

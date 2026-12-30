@@ -42,7 +42,7 @@ function makeFaceTex() {
     ctx.fillStyle = '#f2c49b';
     ctx.fillRect(0, 0, 256, 128);
     // centro faccia a u=0.5 (x=128)
-    const cx = 128, cy = 66;
+    const cx = 128, cy = 80;
     ctx.strokeStyle = '#2a180d'; ctx.fillStyle = '#2a180d'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     if (phase === 'busy') {
       // occhi strizzati dallo sforzo
@@ -62,16 +62,19 @@ function makeFaceTex() {
       ctx.fillStyle = '#7a251a';
       ctx.beginPath(); ctx.ellipse(cx, cy + 20, 8, 12, 0, 0, Math.PI * 2); ctx.fill();
     } else if (phase === 'smile') {
-      // occhi felici ad arco + sorrisone di sollievo
-      ctx.beginPath(); ctx.arc(cx - 20, cy - 2, 10, Math.PI, 0); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx + 20, cy - 2, 10, Math.PI, 0); ctx.stroke();
-      ctx.fillStyle = 'rgba(245,110,95,.42)';
-      ctx.beginPath(); ctx.ellipse(cx - 34, cy + 10, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(cx + 34, cy + 10, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // occhi felici ad arco + sorrisone GRANDE di sollievo
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(cx - 21, cy - 2, 12, Math.PI, 0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + 21, cy - 2, 12, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = 'rgba(245,110,95,.5)';
+      ctx.beginPath(); ctx.ellipse(cx - 38, cy + 12, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 38, cy + 12, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#7a251a';
-      ctx.beginPath(); ctx.arc(cx, cy + 12, 22, 0.08, Math.PI - 0.08); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx - 30, cy + 8); ctx.quadraticCurveTo(cx, cy + 46, cx + 30, cy + 8); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - 17, cy + 13, 34, 6);
+      ctx.beginPath(); ctx.moveTo(cx - 26, cy + 10); ctx.quadraticCurveTo(cx, cy + 20, cx + 26, cy + 10); ctx.lineTo(cx + 24, cy + 15); ctx.quadraticCurveTo(cx, cy + 25, cx - 24, cy + 15); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e0605a';
+      ctx.beginPath(); ctx.ellipse(cx, cy + 30, 12, 6, 0, 0, Math.PI); ctx.fill();
     } else {
       // corsa verso il WC: occhi spalancati
       ctx.beginPath(); ctx.arc(cx - 18, cy - 6, 6, 0, Math.PI * 2); ctx.fill();
@@ -100,17 +103,18 @@ export function createCutscene3D() {
     root = new THREE.Group();
     scene.add(root);
 
-    scene.background = new THREE.Color(world2 ? '#1a2742' : '#bfe3f7');
+    scene.background = new THREE.Color(world2 ? '#3d5480' : '#cfeeff');
 
     // Luci calde da bagno
-    root.add(new THREE.HemisphereLight(world2 ? '#8ba8e0' : '#ffffff', world2 ? '#3a3028' : '#b89a7a', 1.15));
-    const key = new THREE.DirectionalLight(world2 ? '#ffe5b8' : '#fff7e4', 1.6);
+    root.add(new THREE.AmbientLight('#ffffff', world2 ? 0.85 : 0.7));
+    root.add(new THREE.HemisphereLight('#ffffff', world2 ? '#8a7a68' : '#d8c2a4', world2 ? 1.7 : 1.8));
+    const key = new THREE.DirectionalLight('#fff7e4', world2 ? 2.2 : 2.4);
     key.position.set(3, 7, 5); root.add(key);
     warmLight = new THREE.PointLight('#ffd86b', 0, 12, 1.5);
     warmLight.position.set(0, 3.2, 1.6); root.add(warmLight);
 
     // Pareti piastrellate + pavimento
-    const wallTex = world2 ? makeTileTex('#293f63', '#314c75') : makeTileTex('#b4e2f8', '#d2f0fc');
+    const wallTex = world2 ? makeTileTex('#6f8fbe', '#83a3cf') : makeTileTex('#bfe8fb', '#dcf4fe');
     const wallMat = new THREE.MeshLambertMaterial({ map: wallTex });
     const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), wallMat);
     backWall.position.set(0, 3.8, -1.5); root.add(backWall);
@@ -119,7 +123,7 @@ export function createCutscene3D() {
     const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), wallMat);
     rightWall.rotation.y = -Math.PI / 2; rightWall.position.set(3.2, 3.8, 1.5); root.add(rightWall);
 
-    const floorTex = world2 ? makeWoodTex('#6b5342', '#574234') : makeWoodTex('#e4cca8', '#d0b58e');
+    const floorTex = world2 ? makeWoodTex('#a9856a', '#94725a') : makeWoodTex('#ecd6b4', '#dcc19c');
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshLambertMaterial({ map: floorTex }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 2); root.add(floor);
 
@@ -184,14 +188,28 @@ export function createCutscene3D() {
     const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshLambertMaterial({ map: face.tex }));
     headMesh.rotation.y = -Math.PI / 2; // porta u=0.5 davanti (+Z)
     head.add(headMesh);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), capM);
-    cap.position.y = 0.04; head.add(cap);
-    const brim = new THREE.Mesh(roundedBox(0.44, 0.07, 0.34, 0.03, 1), brimM);
-    brim.position.set(0.18, 0.05, 0.34); brim.rotation.y = 0.3; head.add(brim);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.30), capM);
+    cap.position.y = 0.03; head.add(cap);
+    const brim = new THREE.Mesh(roundedBox(0.40, 0.055, 0.26, 0.025, 1), brimM);
+    brim.position.set(0.06, 0.24, 0.33); brim.rotation.x = -0.12; brim.rotation.y = 0.25; head.add(brim);
     hero.add(head);
 
-    armL = new THREE.Mesh(roundedBox(0.22, 0.68, 0.22, 0.08, 2), skinM); armL.position.set(-0.54, 1.24, 0.14); hero.add(armL);
-    armR = new THREE.Mesh(roundedBox(0.22, 0.68, 0.22, 0.08, 2), skinM); armR.position.set(0.54, 1.24, 0.14); hero.add(armR);
+    const sleeveM = shirtM;
+    for (const s of [-1, 1]) {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), sleeveM);
+      shoulder.position.set(s * 0.40, 1.66, 0.0); hero.add(shoulder);
+      const sleeve = new THREE.Mesh(roundedBox(0.24, 0.26, 0.26, 0.08, 2), sleeveM);
+      sleeve.position.set(s * 0.46, 1.58, 0.0); hero.add(sleeve);
+    }
+    armL = new THREE.Group(); armL.position.set(-0.47, 1.62, 0.0);
+    armR = new THREE.Group(); armR.position.set(0.47, 1.62, 0.0);
+    for (const arm of [armL, armR]) {
+      const upper = new THREE.Mesh(roundedBox(0.19, 0.62, 0.19, 0.08, 2), skinM);
+      upper.position.y = -0.30; arm.add(upper);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skinM);
+      hand.position.y = -0.62; arm.add(hand);
+      hero.add(arm);
+    }
 
     legL = new THREE.Group(); legL.position.set(-0.22, 0.86, 0.10);
     const l1 = new THREE.Mesh(roundedBox(0.26, 0.72, 0.26, 0.08, 2), pantsM); l1.position.y = -0.36; legL.add(l1);
@@ -233,13 +251,14 @@ export function createCutscene3D() {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
 
-    // Timeline 5.2s: 0..0.9 corsa & seduta, 0.9..2.7 sforzo, 2.7..3.7 sospiro, 3.7..5.2 sorriso e stelle
-    const runK = Math.min(1, t / 0.9);
+    // Timeline: 0..0.85 corsa, 0.85..1.25 seduta, 1.25..2.8 sforzo, 2.8..3.9 sospiro, 3.9..fine sorriso e stelle (>=1.2 s)
+    const runK = Math.min(1, t / 0.85);
     const ease = runK * runK * (3 - 2 * runK);
     let phase = 'run';
-    if (t >= 0.9 && t < 2.7) phase = 'busy';
-    else if (t >= 2.7 && t < 3.7) phase = 'sigh';
-    else if (t >= 3.7) phase = 'smile';
+    if (t >= 0.85 && t < 1.25) phase = 'sit';
+    else if (t >= 1.25 && t < 2.8) phase = 'busy';
+    else if (t >= 2.8 && t < 3.9) phase = 'sigh';
+    else if (t >= 3.9) phase = 'smile';
 
     face.draw(phase, t);
 
@@ -254,15 +273,18 @@ export function createCutscene3D() {
       head.rotation.set(0, 0, 0);
     } else {
       const shake = phase === 'busy' ? Math.sin(t * 36) * 0.035 : 0;
-      const drop = phase === 'sigh' || phase === 'smile' ? -0.06 : 0;
-      hero.position.set(shake, 0.04 + drop, -0.10);
+      const drop = phase === 'sigh' || phase === 'smile' ? -0.05 : 0;
+      hero.position.set(-0.62 + shake, -0.10 + drop, 0.18);
       hero.rotation.y = 0;
-      // Seduto sul WC: gambe piegate in avanti
-      legL.rotation.x = -1.15; legR.rotation.x = -1.15;
-      legL.position.set(-0.26, 0.88, 0.36); legR.position.set(0.26, 0.88, 0.36);
-      armL.rotation.x = -0.45; armR.rotation.x = -0.45;
-      head.rotation.x = phase === 'busy' ? 0.18 : phase === 'sigh' ? -0.22 : -0.06;
-      head.rotation.z = phase === 'smile' ? Math.sin(t * 5) * 0.08 : 0;
+      // Seduto sul WC: cosce in avanti
+      legL.rotation.x = -1.35; legR.rotation.x = -1.35;
+      legL.rotation.z = 0.38; legR.rotation.z = -0.38;
+      legL.position.set(-0.24, 0.80, 0.30); legR.position.set(0.24, 0.80, 0.30);
+      // braccia appoggiate sulle cosce, attaccate alle spalle
+      armL.rotation.x = -0.55; armR.rotation.x = -0.55;
+      armL.rotation.z = -0.08; armR.rotation.z = 0.08;
+      head.rotation.x = phase === 'busy' ? 0.16 : phase === 'sigh' ? -0.24 : -0.04;
+      head.rotation.z = phase === 'smile' ? Math.sin(t * 5) * 0.06 : 0;
     }
 
     // Puff verdi in fase sforzo
@@ -279,7 +301,7 @@ export function createCutscene3D() {
 
     // Nuvola del sospiro
     if (phase === 'sigh') {
-      const k = (t - 2.7) / 1.0;
+      const k = (t - 2.8) / 1.1;
       sighCloud.visible = true;
       sighCloud.position.set(0.35 + k * 0.55, 2.05 + k * 0.45, 0.55 + k * 0.3);
       sighCloud.scale.setScalar(0.5 + k * 1.1);
@@ -293,7 +315,8 @@ export function createCutscene3D() {
       s.visible = smileOn;
       if (smileOn) {
         const a = t * 2.6 + i * (Math.PI * 2 / stars.length);
-        s.position.set(Math.cos(a) * 0.95, 2.55 + Math.sin(t * 4 + i) * 0.16, -0.05 + Math.sin(a) * 0.55);
+        s.position.set(Math.cos(a) * 0.78, 2.62 + Math.sin(t * 4 + i) * 0.12, 0.15 + Math.sin(a) * 0.45);
+        s.scale.setScalar(1.25);
         s.rotation.y = t * 4 + i; s.rotation.x = t * 2;
       }
     }
@@ -310,7 +333,7 @@ export function createCutscene3D() {
     camera.fov = w < h ? 52 : 44;
     camera.updateProjectionMatrix();
   }
-  function update(t, world2) { render(null, camera.aspect, 1, t, world2); }
+  function update(t, world2) { render(null, camera.aspect, t, world2); }
 
   return { scene, camera, resize, update, render };
 }
