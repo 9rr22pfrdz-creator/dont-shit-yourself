@@ -1,34 +1,35 @@
-// Dati dei mondi e dei livelli. Per aggiungere un mondo basta aggiungere un oggetto a "worlds".
+// Dati dei mondi e dei livelli.
 // speed: la velocità della macchina è FISSA (uguale in tutti i livelli).
+// laneWidth: 2.65 m -> corsie strette dove i veicoli riempiono la carreggiata.
 // seconds: durata del livello = distanza / velocità.
-// turdRate: avanzamento della cacca al secondo (1 = tutto il percorso fino all'uscita).
-// hitPush: quanto avanza la cacca a ogni urto. capsulePull: quanto torna indietro con una capsula.
-// rowGap: metri tra una fila di traffico e l'altra (più basso = più traffico).
-// weights: probabilità dei tipi di fila. capsuleEvery: metri tra una capsula e l'altra. risky: quota di capsule "dietro" un veicolo.
+// turdRate: avanzamento della cacca al secondo (1 = uscita).
+// hitPush: spinta a ogni urto. capsulePull: quanto torna indietro con una capsula.
+// rowGap: metri tra una fila di traffico e l'altra.
 window.DSY_LEVELS = {
-  speed: 30,          // m/s = 108 km/h, fissa
-  trafficSpeed: 13,   // m/s, il traffico va più piano del giocatore
+  speed: 36,          // m/s = 130 km/h, velocità fissa frenetica
+  trafficSpeed: 15.5, // m/s, il traffico va più piano del giocatore
   lanes: 4,
-  startTurd: 0.12,
+  laneWidth: 2.65,
+  startTurd: 0.16,
   worlds: [
     {
       id: "citta", name: "Mondo 1 · Città", sub: "Periferia e centro, di giorno", theme: "city",
       levels: [
-        { name: "Si parte",            seconds: 45, turdRate: 0.0210, hitPush: 0.10, capsulePull: 0.24, rowGap: 64, weights: { one: 5, two: 4, three: 0, truck: 1, works: 0, oil: 0 }, capsuleEvery: 120, risky: 0.25 },
-        { name: "Ora di punta",        seconds: 50, turdRate: 0.0225, hitPush: 0.11, capsulePull: 0.24, rowGap: 58, weights: { one: 4, two: 5, three: 1, truck: 1, works: 0, oil: 0 }, capsuleEvery: 120, risky: 0.35 },
-        { name: "Lavori in corso",     seconds: 55, turdRate: 0.0240, hitPush: 0.11, capsulePull: 0.24, rowGap: 54, weights: { one: 3, two: 5, three: 1, truck: 1, works: 2, oil: 0 }, capsuleEvery: 120, risky: 0.45 },
-        { name: "Traffico in centro",  seconds: 62, turdRate: 0.0255, hitPush: 0.12, capsulePull: 0.24, rowGap: 50, weights: { one: 3, two: 5, three: 2, truck: 2, works: 2, oil: 0 }, capsuleEvery: 115, risky: 0.55 },
-        { name: "Corsa finale",        seconds: 70, turdRate: 0.0260, hitPush: 0.12, capsulePull: 0.24, rowGap: 46, weights: { one: 2, two: 5, three: 3, truck: 2, works: 2, oil: 0 }, capsuleEvery: 115, risky: 0.60 }
+        { name: "Si parte",            seconds: 44, turdRate: 0.0260, hitPush: 0.21, capsulePull: 0.25, rowGap: 33.5, weights: { one: 1, two: 5, three: 3, truck: 2, works: 1, oil: 0 }, capsuleEvery: 120, risky: 0.42, threatRate: 0.22 },
+        { name: "Ora di punta",        seconds: 48, turdRate: 0.0268, hitPush: 0.22, capsulePull: 0.25, rowGap: 32.5, weights: { one: 1, two: 4, three: 3, truck: 2, works: 1, oil: 0 }, capsuleEvery: 118, risky: 0.48, threatRate: 0.28 },
+        { name: "Lavori in corso",     seconds: 52, turdRate: 0.0273, hitPush: 0.22, capsulePull: 0.25, rowGap: 32.0, weights: { one: 1, two: 4, three: 3, truck: 2, works: 2, oil: 0 }, capsuleEvery: 115, risky: 0.54, threatRate: 0.33 },
+        { name: "Traffico in centro",  seconds: 56, turdRate: 0.0278, hitPush: 0.23, capsulePull: 0.25, rowGap: 31.6, weights: { one: 1, two: 4, three: 4, truck: 2, works: 2, oil: 0 }, capsuleEvery: 112, risky: 0.58, threatRate: 0.37 },
+        { name: "Corsa finale",        seconds: 60, turdRate: 0.0282, hitPush: 0.23, capsulePull: 0.26, rowGap: 31.2, weights: { one: 0, two: 4, three: 4, truck: 3, works: 2, oil: 0 }, capsuleEvery: 110, risky: 0.62, threatRate: 0.41 }
       ]
     },
     {
       id: "costa", name: "Mondo 2 · Costa di notte", sub: "Litoranea sul mare, al buio", theme: "coast",
       levels: [
-        { name: "Lungomare",           seconds: 62, turdRate: 0.0260, hitPush: 0.12, capsulePull: 0.24, rowGap: 50, weights: { one: 3, two: 5, three: 1, truck: 1, works: 1, oil: 1 }, capsuleEvery: 115, risky: 0.50 },
-        { name: "Camion e pullman",    seconds: 70, turdRate: 0.0275, hitPush: 0.13, capsulePull: 0.24, rowGap: 47, weights: { one: 2, two: 5, three: 2, truck: 3, works: 1, oil: 1 }, capsuleEvery: 115, risky: 0.55 },
-        { name: "Macchie d'olio",      seconds: 78, turdRate: 0.0272, hitPush: 0.13, capsulePull: 0.24, rowGap: 44, weights: { one: 2, two: 4, three: 2, truck: 2, works: 2, oil: 3 }, capsuleEvery: 110, risky: 0.60 },
-        { name: "Temporale",           seconds: 86, turdRate: 0.0270, hitPush: 0.14, capsulePull: 0.24, rowGap: 42, weights: { one: 2, two: 4, three: 3, truck: 2, works: 2, oil: 3 }, capsuleEvery: 110, risky: 0.65 },
-        { name: "Ultimo chilometro",   seconds: 95, turdRate: 0.0276, hitPush: 0.14, capsulePull: 0.24, rowGap: 40, weights: { one: 1, two: 4, three: 3, truck: 3, works: 2, oil: 3 }, capsuleEvery: 110, risky: 0.70 }
+        { name: "Lungomare",           seconds: 56, turdRate: 0.0276, hitPush: 0.23, capsulePull: 0.26, rowGap: 31.8, weights: { one: 1, two: 4, three: 3, truck: 2, works: 1, oil: 1 }, capsuleEvery: 110, risky: 0.56, threatRate: 0.36 },
+        { name: "Camion e pullman",    seconds: 60, turdRate: 0.0280, hitPush: 0.23, capsulePull: 0.26, rowGap: 31.4, weights: { one: 1, two: 4, three: 3, truck: 3, works: 1, oil: 1 }, capsuleEvery: 108, risky: 0.60, threatRate: 0.40 },
+        { name: "Macchie d'olio",      seconds: 64, turdRate: 0.0284, hitPush: 0.24, capsulePull: 0.26, rowGap: 31.0, weights: { one: 1, two: 3, three: 4, truck: 3, works: 2, oil: 2 }, capsuleEvery: 106, risky: 0.64, threatRate: 0.44 },
+        { name: "Temporale",           seconds: 68, turdRate: 0.0287, hitPush: 0.24, capsulePull: 0.26, rowGap: 30.8, weights: { one: 0, two: 3, three: 4, truck: 3, works: 2, oil: 2 }, capsuleEvery: 104, risky: 0.66, threatRate: 0.47 },
+        { name: "Ultimo chilometro",   seconds: 72, turdRate: 0.0295, hitPush: 0.25, capsulePull: 0.27, rowGap: 30.2, weights: { one: 0, two: 3, three: 4, truck: 3, works: 2, oil: 2 }, capsuleEvery: 102, risky: 0.68, threatRate: 0.50 }
       ]
     }
   ]

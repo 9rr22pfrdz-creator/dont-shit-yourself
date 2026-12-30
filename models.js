@@ -142,6 +142,8 @@ export function shadowTex() {
 
 const TAIL_OFF = new THREE.MeshBasicMaterial({ color: '#9c1b14' });
 const TAIL_ON = new THREE.MeshBasicMaterial({ color: '#ff3422' });
+const SIG_OFF = new THREE.MeshBasicMaterial({ color: '#6a4a10' });
+const SIG_ON = new THREE.MeshBasicMaterial({ color: '#ffb81c' });
 const HEAD_MAT = new THREE.MeshBasicMaterial({ color: '#fff4c8' });
 const PLATE_MAT = mat('#f3f1e8');
 const CHROME_MAT = paint('#d8dfe8', { shininess: 100 });
@@ -154,9 +156,12 @@ export function makeVehicle(type, color, night) {
   const dark = BUMPER_MAT;
   const glass = glassMat(night);
   const tails = [];
+  const sigs = { L: null, R: null };
   const addTail = (x, y, z, w, h) => {
     const t = mesh(cached('tl:' + w + ',' + h, () => roundedBox(w, h, 0.08, 0.03, 1)), TAIL_OFF, x, y, z, g);
     tails.push(t);
+    if (x < -0.1 && !sigs.L) sigs.L = mesh(cached('sg', () => roundedBox(0.18, 0.16, 0.10, 0.03, 1)), SIG_OFF, x - w * 0.52, y, z + 0.01, g);
+    if (x > 0.1 && !sigs.R) sigs.R = mesh(cached('sg', () => roundedBox(0.18, 0.16, 0.10, 0.03, 1)), SIG_OFF, x + w * 0.52, y, z + 0.01, g);
     return t;
   };
   const addHead = (x, y, z, w, h) => {
@@ -312,6 +317,10 @@ export function makeVehicle(type, color, night) {
 
   g.userData.tails = tails;
   g.userData.setBrake = (on) => { for (const t of tails) t.material = on ? TAIL_ON : TAIL_OFF; };
+  g.userData.setSignal = (dir, on) => {
+    if (sigs.L) sigs.L.material = (dir < 0 && on) ? SIG_ON : SIG_OFF;
+    if (sigs.R) sigs.R.material = (dir > 0 && on) ? SIG_ON : SIG_OFF;
+  };
   return g;
 }
 

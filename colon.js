@@ -284,46 +284,94 @@ export function createColon(canvas) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.clearRect(0, P.top - 30, W, H - P.top + 30);
     const top = P.top;
+    const squeeze = st.squeeze || 0;
+    // tremolio del colon ad alto pericolo o agli urti
+    const shk = (danger > 0.72 ? (danger - 0.72) * 8 : 0) + squeeze * 5;
+    const sx = shk > 0 ? Math.sin(t * 58) * shk : 0;
+    const sy = shk > 0 ? Math.cos(t * 47) * shk * 0.6 : 0;
+
     ctx.save();
     ctx.beginPath(); ctx.moveTo(0, top + 16); ctx.quadraticCurveTo(W / 2, top - 12, W, top + 16); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
     const bg = ctx.createLinearGradient(0, top, 0, H);
-    bg.addColorStop(0, '#ffe9df'); bg.addColorStop(1, '#f4cfc4');
+    const rT = danger > 0.7 ? clamp((danger - 0.7) / 0.3, 0, 1) : 0;
+    bg.addColorStop(0, rT > 0 ? `rgb(255,${Math.round(233 - rT * 38)},${Math.round(223 - rT * 38)})` : '#ffe9df');
+    bg.addColorStop(1, rT > 0 ? `rgb(244,${Math.round(207 - rT * 46)},${Math.round(196 - rT * 46)})` : '#f4cfc4');
     ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = '#7a3040'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = rT > 0.3 ? '#a8202a' : '#7a3040'; ctx.lineWidth = 3; ctx.stroke();
     ctx.clip();
-    const squeeze = st.squeeze || 0;
-    drawButt(t, danger, 0, null);
-    drawTube(t, danger, squeeze);
+    ctx.translate(sx, sy);
+
     const strain = clamp((danger - 0.68) / 0.32, 0, 1);
-    let headU = lerp(0.48, 1.14, clamp(danger, 0, 1));
+    let headU = lerp(0.46, 1.12, clamp(danger, 0, 1));
     if (st.pushBack > 0) headU -= Math.sin(clamp(st.pushBack, 0, 1) * Math.PI) * 0.06;
     let exitK = null;
-    if (st.exit != null) { exitK = st.exit; headU = 1.14 + exitK * 0.7; }
+    if (st.exit != null) { exitK = clamp(st.exit, 0, 1); headU = lerp(1.24, 1.88, exitK); }
     const mood = st.annoyed > 0 ? 'annoyed' : danger > 0.75 ? 'grin' : 'smug';
+    const c = buttCenter();
+
+    drawTube(t, danger, squeeze);
+
     if (exitK == null) {
+      // Stronzo nel tubo: si ferma pulito all'imbocco del retto senza scivolare sopra le natiche
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.36, H); ctx.clip();
+      drawTurd(headU, t, mood, squeeze, 0.6);
+      ctx.restore();
       drawButt(t, danger, strain, null);
-      // a pericolo alto lo stronzo resta visibile sopra le natiche e la faccia non sparisce
-      if (danger > 0.72) {
-        ctx.save();
-        const c = buttCenter();
-        ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.42, H); ctx.clip();
-        drawTurd(headU, t, mood, squeeze, 0.6);
-        ctx.restore();
-      } else drawTurd(headU, t, mood, squeeze, 0.6);
-      if (strain > 0.15) {
-        const c = buttCenter();
+      // A pericolo alto la punta fa capolino DENTRO l'ano che si dilata
+      if (strain > 0.12) {
         ctx.fillStyle = '#6b3f1d';
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, P.height * 0.035 * strain + 1, P.height * 0.10 * strain, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(200,140,80,.5)';
-        ctx.beginPath(); ctx.ellipse(c.x - 1, c.y - P.height * 0.03 * strain, P.height * 0.012 * strain + 0.5, P.height * 0.04 * strain, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, P.height * 0.048 * strain + 1.5, P.height * 0.115 * strain, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(215,155,95,.55)';
+        ctx.beginPath(); ctx.ellipse(c.x - 1, c.y - P.height * 0.03 * strain, P.height * 0.016 * strain + 0.5, P.height * 0.045 * strain, 0, 0, Math.PI * 2); ctx.fill();
       }
     } else {
-      drawButt(t, 1, 1, exitK);
-      drawTurd(Math.min(headU, 1.95), t, 'grin', 0, 0.4);
+      // 1) Parte di coda ancora dentro il colon (a sinistra delle natiche)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, c.x - c.R * 0.42, H); ctx.clip();
+      drawTurd(headU, t, 'grin', 0, 0.4);
+      ctx.restore();
+
+      // 2) Natiche con ano che si spalanca intorno allo stronzo
+      const stretch = clamp(0.35 + exitK * 0.85, 0, 1.15);
+      drawButt(t, 1, 1, stretch);
+
+      // 3) Lo stronzo ESCE FISICAMENTE DAL BUCO (punta e faccia sorridente per prime!), mascherato sul bordo sinistro dell'ano
+      const ar = c.R * 0.30;
+      const holeRx = ar * (0.35 + stretch * 0.65);
+      const holeRy = ar * (0.78 + stretch * 0.35);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, holeRx * 0.82, holeRy * 0.96, 0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.lineTo(W + 40, 0);
+      ctx.lineTo(W + 40, H);
+      ctx.closePath();
+      ctx.clip();
+      drawTurd(headU, t, 'grin', 0, 0.35);
+      ctx.restore();
+
+      // 4) Bordo dello sfintere che avvolge e stringe la base dello stronzo proprio all'uscita
+      ctx.save();
+      ctx.strokeStyle = '#7a2632';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, holeRx * 0.86, holeRy * 0.98, 0, Math.PI * 0.60, Math.PI * 1.40);
+      ctx.stroke();
+      ctx.strokeStyle = '#e58684';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(c.x - 2, c.y, holeRx * 0.96, holeRy * 1.06, 0, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.stroke();
+      ctx.restore();
+
       if (exitK > 0.55) {
         ctx.fillStyle = '#6b3f1d';
-        const c = buttCenter();
-        for (let i = 0; i < 8; i++) { const an = -1.1 + i * 0.32; const d = (exitK - 0.55) * P.height * (1.1 + (i % 3) * 0.45); ctx.beginPath(); ctx.ellipse(c.x + Math.cos(an) * d * 0.5 + d * 0.35, c.y + Math.sin(an) * d, 5, 3.5, an, 0, Math.PI * 2); ctx.fill(); }
+        for (let i = 0; i < 8; i++) {
+          const an = -1.0 + i * 0.30;
+          const d = (exitK - 0.55) * P.height * (1.0 + (i % 3) * 0.42);
+          ctx.beginPath(); ctx.ellipse(c.x + holeRx * 0.5 + Math.cos(an) * d * 0.55 + d * 0.3, c.y + Math.sin(an) * d, 5, 3.5, an, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
     ctx.restore();
