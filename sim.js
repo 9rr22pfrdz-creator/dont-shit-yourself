@@ -18,7 +18,7 @@ export function createSim(DATA) {
     px: 0, pvx: 0, objs: [], nextRowD: 0, pathLane: 1, inv: 0, shake: 0, kick: 0, stumble: 0, slip: 0, slipDir: 1,
     events: [], score: 0, combo: 0, comboT: 0, nearMisses: 0, hitstop: 0, dip: -1, speedK: 1, flash: 0, lastHitRecent: 0,
     endTimer: 0, endKind: null, lostBy: null, steer: 0, botX: null, sim: false, squeeze: 0, pushBack: 0, annoyed: 0,
-    cut: null, brakeFlash: 0, fart78: false, fart90: false
+    cut: null, brakeFlash: 0, fart78: false, fart90: false, peeking: false, peek: 0, peekFart: false, riskyStreak: 0
   };
   function emit(type, data) { G.events.push(Object.assign({}, data || {}, { type })); }
 
@@ -33,7 +33,7 @@ export function createSim(DATA) {
     G.objs = []; G.pathLane = 1 + (G.rng() < 0.5 ? 0 : 1); G.nextRowD = 76; // prima fila vicina: il traffico arriva entro ~2 s
     G.endTimer = 0; G.endKind = null; G.lostBy = null;
     G.squeeze = 0; G.pushBack = 0; G.annoyed = 0; G.capNextD = 0; G.botX = null;
-    G.fart78 = false; G.fart90 = false; G.riskyStreak = 0;
+    G.fart78 = false; G.fart90 = false; G.peeking = false; G.peek = 0; G.peekFart = false; G.riskyStreak = 0;
     generateUpTo(G.dist + 380);
   }
 
@@ -191,9 +191,15 @@ export function createSim(DATA) {
       if (o.type === 'capsule') {
         if (!o.got && Math.abs(rel) < 2.8 && Math.abs(ox - G.px) < LW * 0.48) {
           o.got = true; G.caps++; if (o.risky) G.capsRiskyGot++;
-          G.turd = Math.max(0.02, G.turd - lv.capsulePull);
-          G.score += 180; G.pushBack = 1; G.annoyed = 1.4;
-          emit('capsule', { x: ox, risky: o.risky });
+          const saved = G.peeking;
+          if (G.peeking) {
+            G.peeking = false; G.peek = 0; G.peekFart = false;
+            G.turd = Math.max(0.02, 1 - lv.capsulePull * 0.78);
+          } else {
+            G.turd = Math.max(0.02, G.turd - lv.capsulePull);
+          }
+          G.score += saved ? 260 : 180; G.pushBack = 1; G.annoyed = 1.4;
+          emit('capsule', { x: ox, risky: o.risky, saved });
         }
         continue;
       }
@@ -239,19 +245,42 @@ export function createSim(DATA) {
     if (G.annoyed > 0) G.annoyed -= dt;
     if (G.lastHitRecent > 0) G.lastHitRecent -= dt;
 
-    G.turd += lv.turdRate * dt;
+    const PEEK_DUR = 3.2;
+    if (G.peeking) {
+      G.turd = 1;
+      G.peek += dt / PEEK_DUR;
+      if (G.peek > 0.48 && !G.peekFart) { G.peekFart = true; emit('minifart'); }
+    } else {
+      // Rallenta avvicinandosi alla bocca dell'ano (ease-in nell'ultimo tratto 0.78..1.0)
+      const approachK = G.turd > 0.78 ? lerp(1.0, 0.52, clamp((G.turd - 0.78) / 0.22, 0, 1)) : 1.0;
+      G.turd += lv.turdRate * approachK * dt;
+      if (G.turd >= 1) {
+        G.turd = 1; G.peeking = true; G.peek = Math.max(G.peek, 0.02); G.peekFart = false;
+        emit('peekStart');
+      }
+    }
     // Piccoli peti nervosi ad alto pericolo
     if (G.turd > 0.78 && !G.fart78) { G.fart78 = true; emit('minifart'); }
     if (G.turd > 0.90 && !G.fart90) { G.fart90 = true; emit('minifart'); }
     if (G.turd < 0.70) { G.fart78 = false; G.fart90 = false; }
 
-    if (G.turd >= 1) { lose(G.lastHitRecent > 0 ? 'hit' : 'time'); return; }
+    if (G.peeking && G.peek >= 1) { lose(G.lastHitRecent > 0 ? 'hit' : 'time'); return; }
     if (G.dist >= G.length) { G.state = 'won'; emit('win'); return; }
   }
   function onHit(o) {
     const lv = LEVELS[G.level];
-    o.hit = true; G.hits++; G.inv = 1.35; G.shake = 0.65; G.kick = 1.0; G.stumble = 0.5; G.lastHitRecent = 1.0; G.hitstop = 0; G.dip = 0; G.speedK = 1; G.squeeze = 0.9;
-    G.turd += lv.hitPush; G.combo = 0; G.comboT = 0;
+    o.hit = true; G.hits++; G.inv = 1.35; G.shake = 0.65; G.kick = 1.0; G.stumble = 0.5; G.lastHitRecent = 2.6; G.hitstop = 0; G.dip = 0; G.speedK = 1; G.squeeze = 0.9;
+    if (G.peeking) {
+      // Un urto nella zona limite spinge fuori la punta e accorcia il tempo rimasto
+      G.peek += 0.42;
+    } else if (G.turd + lv.hitPush >= 1) {
+      const over = G.turd + lv.hitPush - 1;
+      G.turd = 1; G.peeking = true; G.peek = clamp(0.15 + over * 1.1, 0.15, 0.72); G.peekFart = false;
+      emit('peekStart');
+    } else {
+      G.turd += lv.hitPush;
+    }
+    G.combo = 0; G.comboT = 0;
     const dir = laneX(o.lane) > G.px ? -1 : 1; G.pvx = dir * LW * 1.1;
     emit('hit', { x: G.px, type: o.type });
   }

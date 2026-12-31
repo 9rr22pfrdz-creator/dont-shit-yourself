@@ -631,9 +631,14 @@ function handleEvents() {
       spawnSmoke(hero.position.x, 0.35, hero.position.z + 0.8, '#d8d8d8', 8, 1.1);
       haptic(85);
     } else if (ev.type === 'capsule') {
-      A.pickup(); popup(ev.risky ? 'PRESO AL VOLO! IMODIUM!' : 'IMODIUM!', '#189c46', 1.0, false, true);
-      spawnParticles(ev.x, 1.2, hero.position.z, ['#7dffb0', '#ffffff', '#2fbf5a'], 18, 6.5);
-      haptic(30);
+      A.pickup(); popup(ev.saved ? 'RIENTRATA! IMODIUM!' : ev.risky ? 'PRESO AL VOLO! IMODIUM!' : 'IMODIUM!', '#189c46', 1.05, false, true);
+      spawnParticles(ev.x, 1.2, hero.position.z, ['#7dffb0', '#ffffff', '#2fbf5a'], ev.saved ? 26 : 18, 6.5);
+      haptic(ev.saved ? [30, 30, 45] : 30);
+    } else if (ev.type === 'peekStart') {
+      A.fart(false);
+      popup('STA USCENDO!!', '#d61c1c', 1.45, true, true);
+      spawnSmoke(hero.position.x, 0.45, hero.position.z + 1.8, '#8a9a3a', 7, 0.65);
+      haptic([60, 40, 60]);
     } else if (ev.type === 'nearmiss') {
       A.nearmiss(ev.combo);
       popup(ev.combo > 1 ? 'PER UN PELO! x' + ev.combo : 'PER UN PELO!', '#ffb800', 0.95, false, ev.combo > 1);
@@ -794,7 +799,7 @@ function drawHud(dt) {
   if (inGame) {
     let exit = null;
     if (G.state === 'ending' || G.state === 'lose') exit = clamp(G.endTimer / 1.6, 0, 1);
-    colon.draw({ t: clock, turd: Math.min(G.turd, 1), squeeze: G.squeeze > 0 ? G.squeeze / 0.8 : 0, pushBack: G.pushBack, annoyed: G.annoyed, exit });
+    colon.draw({ t: clock, turd: Math.min(G.turd, 1), peek: G.peeking ? G.peek : 0, squeeze: G.squeeze > 0 ? G.squeeze / 0.8 : 0, pushBack: G.pushBack, annoyed: G.annoyed, exit });
   }
   hctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.flash > 0 && inGame) {
@@ -904,7 +909,15 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function tensionAudio(dt) {
-  if (G.turd > 0.7) {
+  if (G.peeking) {
+    ui.heartT -= dt;
+    if (ui.heartT <= 0) {
+      A.heartbeat();
+      A.tone(540 + G.peek * 340, 620 + G.peek * 380, 0.08, 'triangle', 0.14);
+      ui.heartT = lerp(0.46, 0.24, G.peek);
+    }
+    ui.gurgleT -= dt; if (ui.gurgleT <= 0) { A.gurgle(); ui.gurgleT = 1.4 + Math.random() * 0.9; }
+  } else if (G.turd > 0.7) {
     ui.heartT -= dt; if (ui.heartT <= 0) { A.heartbeat(); ui.heartT = lerp(0.9, 0.5, clamp((G.turd - 0.7) / 0.3, 0, 1)); }
     ui.gurgleT -= dt; if (ui.gurgleT <= 0) { A.gurgle(); ui.gurgleT = 2.5 + Math.random() * 2; }
   }
@@ -963,7 +976,7 @@ window.DSY = {
     else if (G.state === 'ending') { G.endTimer += dt; if (G.endTimer > 3.2) { setState('lose'); A.engineStop(); } }
     else if (G.state === 'cutscene') updateCut(dt);
   },
-  snapshot() { return { state: G.state, level: G.level, dist: G.dist, length: G.length, time: G.time, turd: G.turd, hits: G.hits, caps: G.caps, riskyTotal: G.capsRiskyTotal, riskyGot: G.capsRiskyGot, px: G.px, lostBy: G.lostBy, cutT: G.cut ? G.cut.t : null, unlocked: save.unlocked, done: save.done.slice(), seed: G.seed, score: Math.round(G.score), nearMisses: G.nearMisses }; },
+  snapshot() { return { state: G.state, level: G.level, dist: G.dist, length: G.length, time: G.time, turd: G.turd, peeking: G.peeking, peek: G.peek, hits: G.hits, caps: G.caps, riskyTotal: G.capsRiskyTotal, riskyGot: G.capsRiskyGot, px: G.px, lostBy: G.lostBy, cutT: G.cut ? G.cut.t : null, unlocked: save.unlocked, done: save.done.slice(), seed: G.seed, score: Math.round(G.score), nearMisses: G.nearMisses }; },
   objs() { return G.objs.map(o => ({ id: o.id, type: o.type, lane: o.lane, x: sim.laneX(o.lane), rel: o.d - G.dist, d: o.d, v: o.v, l: o.l, w: o.w, risky: !!o.risky, got: !!o.got, hit: !!o.hit, guard: o.guard ? { rel: o.guard.d - G.dist, lane: o.guard.lane, l: o.guard.l } : null })); },
   laneX: sim.laneX,
   setTurd(v) { G.turd = v; },
